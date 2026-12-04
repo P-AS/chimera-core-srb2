@@ -26,6 +26,11 @@
  *                            clamping the sum, so an axis counts only while its
  *                            keys are not held (Forward/Backward, Strafe
  *                            Left/Right): the command stays in the game's range.
+ *                            The game then holds the sum to what its own
+ *                            controls can make (patches/0011): moving and
+ *                            strafing at once, the pair stays inside the
+ *                            game's circle of radius 50 (50 and 50 become 35
+ *                            and 35).
  *   Turn                     an angle delta, -32768..32767 (1/65536 turn),
  *                            added to what the turn keys give; positive
  *                            turns right (the command's angleturn negated)

@@ -1,0 +1,69 @@
+diff --git a/src/g_game.c b/src/g_game.c
+--- a/src/g_game.c
++++ b/src/g_game.c
+@@ -1095,6 +1095,57 @@
+ static fixed_t sidemove[2] = {25<<FRACBITS>>16, 50<<FRACBITS>>16}; // faster!
+ static fixed_t angleturn[3] = {640, 1280, 320}; // + slow turn
+ 
++// The game's own limit on moving and strafing at once, as G_BuildTiccmd
++// applies it below: a diagonal is held to the circle of radius MAXPLMOVE,
++// along its own angle. A copy, so that upstream's code stays as it is.
++static void G_DiagonalLimit(INT32 *forward, INT32 *side)
++{
++	if (*forward && *side)
++	{
++		angle_t angle = R_PointToAngle2(0, 0, *side << FRACBITS, *forward << FRACBITS);
++		INT32 maxforward = abs(P_ReturnThrustY(NULL, angle, MAXPLMOVE));
++		INT32 maxside = abs(P_ReturnThrustX(NULL, angle, MAXPLMOVE));
++		*forward = max(min(*forward, maxforward), -maxforward);
++		*side = max(min(*side, maxside), -maxside);
++	}
++}
++
++// An external driver's movement (I_BaseTiccmd) is added to the command as
++// exact values, after the game's cap and diagonal limit, so it is held here to
++// what the game's own controls can make. A movement is possible when some
++// keyboard or joystick input, capped at MAXPLMOVE, comes out of
++// G_DiagonalLimit as it: those are left as they are. Any other is given what
++// G_DiagonalLimit makes of it, as a player pressing those amounts would get
++// (forward 50 and side 50 become 35 and 35). The limit is not simply applied
++// again: it is not stable for every value (-50 with 1 comes out as -50 with
++// 0), and a possible movement must not be changed.
++static void G_LimitMovement(ticcmd_t *cmd, boolean forcefullinput)
++{
++	static boolean possible[2*MAXPLMOVE+1][2*MAXPLMOVE+1];
++	static boolean filled = false;
++	INT32 forward = max(min(cmd->forwardmove, MAXPLMOVE), -MAXPLMOVE);
++	INT32 side = max(min(cmd->sidemove, MAXPLMOVE), -MAXPLMOVE);
++
++	if (!filled)
++	{
++		INT32 f, s;
++		for (f = -MAXPLMOVE; f <= MAXPLMOVE; f++)
++			for (s = -MAXPLMOVE; s <= MAXPLMOVE; s++)
++			{
++				INT32 lf = f, ls = s;
++				G_DiagonalLimit(&lf, &ls);
++				possible[lf+MAXPLMOVE][ls+MAXPLMOVE] = true;
++			}
++		filled = true;
++	}
++
++	if (!forcefullinput && !possible[forward+MAXPLMOVE][side+MAXPLMOVE])
++		G_DiagonalLimit(&forward, &side);
++
++	cmd->forwardmove = (SINT8)forward;
++	cmd->sidemove = (SINT8)side;
++}
++
+ INT16 ticcmd_oldangleturn[2];
+ boolean ticcmd_centerviewdown[2]; // For simple controls, lock the camera behind the player
+ mobj_t *ticcmd_ztargetfocus[2]; // Locking onto an object?
+@@ -1598,6 +1649,7 @@
+ 
+ 	cmd->forwardmove = (SINT8)(cmd->forwardmove + forward);
+ 	cmd->sidemove = (SINT8)(cmd->sidemove + side);
++	G_LimitMovement(cmd, forcefullinput);
+ 
+ 	// Note: Majority of botstuffs are handled in G_Ticker now.
+ 	if (player->bot == BOT_2PAI

@@ -33,6 +33,17 @@
 #                through the intro, the title, the menus, into a new game) and gfz1-run.txt (Forward, Jump, the Turn axis in
 #                Greenflower); each the same native, sandboxed, rerecorded and
 #                in a new host. Its teeth - the run without the input is not
+#   movement limits  the Forward Move and Side Move axes are held to what the
+#                game's own keys and joystick can make (patches/0011): in
+#                Greenflower, Forward Move 50 with Side Move 50, and Forward
+#                Move 50 with the Strafe Right key, play as the Forward and
+#                Strafe Right keys (the game keeps a diagonal inside its circle
+#                of radius 50: 35 and 35), and -50 with -50 as Backward and
+#                Strafe Left, native and sandboxed. Its teeth - 30 with 30, and
+#                -50 with 1 (a pair the game's limit does not leave as it is if
+#                applied twice), which a joystick can make, are left as they
+#                are: neither is the keys' run, and -50 with 1 is not -50 with 0
+#                (without the patch the 50 and 50 run is not the keys' run)
 #   properties   the Game State domain, read by its property table as Chimera
 #                reads it (RAM Watch, Lua's game.get): on Greenflower's movie
 #                the player's position, momentum, angle and speed are what the
@@ -284,6 +295,34 @@ for m in "intro menu-to-new-game 450" "gfz1 gfz1-run 260"; do
 	[ "$n" != "$none" ] && pass "input teeth: $2: the run without the input is not the run with it" \
 		|| bad "input teeth: $2: the input changed nothing - the leg cannot fail"
 done
+
+# ---- movement limits: the axes can make no more than the keys can
+d="$root/build/gate/movement-limits"
+mkdir -p "$d"
+limin() { printf '80-200: %s\n120-130: Jump\n' "$2" > "$d/$1.txt"; }
+limin keys 'Forward; Strafe Right'
+limin axes 'Forward Move=50; Side Move=50'
+limin mixed 'Forward Move=50; Strafe Right'
+limin back-keys 'Backward; Strafe Left'
+limin back-axes 'Forward Move=-50; Side Move=-50'
+limin legal 'Forward Move=30; Side Move=30'
+limin edge 'Forward Move=-50; Side Move=1'
+limin edge-limited 'Forward Move=-50'
+lim() { nat gfz1 -n 200 -p 25 --input "$d/$1.txt"; }
+limbox() { box gfz1 -n 200 -p 25 --input "$d/$1.txt"; }
+for c in "axes keys" "mixed keys" "back-axes back-keys"; do
+	set -- $c
+	a="$(lim "$1")"; k="$(lim "$2")"; ab="$(limbox "$1")"
+	if [ -n "$a" ] && [ "$a" = "$k" ] && [ "$a" = "$ab" ]; then
+		pass "movement limits: $1 plays as $2, native == sandbox ($(echo "$a" | tail -1))"
+	else
+		bad "movement limits: $1 is not $2's run (or native and sandbox differ): the axes go past what the keys can make"
+	fi
+done
+[ "$(lim legal)" != "$(lim keys)" ] && pass "movement limits teeth: 30 and 30 is left as it is, not the keys' run" \
+	|| bad "movement limits teeth: 30 and 30 played as the keys - the leg cannot tell runs apart"
+[ "$(lim edge)" != "$(lim edge-limited)" ] && pass "movement limits teeth: -50 and 1 is left as it is, not -50 and 0" \
+	|| bad "movement limits teeth: -50 and 1 was changed to -50 and 0 - a pair a joystick can make was limited"
 
 # ---- properties: the Game State domain, by its property table
 g="$root/build/gate"
