@@ -118,7 +118,7 @@
 		"property.line_special": "Linjens spesialhandlingsnummer.",
 		"property.line_tag": "Linjens første merke.",
 		"property.object_angle": "Veien objektet vender: 4294967296 er en full omdreining, 0 er øst.",
-		"property.object_flags": "Objektets flaggbiter (SRB2s navn MF_, MF2_ og MFE_).",
+		"property.object_flags": "Objektets flaggbiter (navnene MF_, MF2_ og MFE_ i SRB2).",
 		"property.object_floor_ceiling": "Gulv og tak ved objektet, i 16.16 fast komma.",
 		"property.object_health": "Objektets helse.",
 		"property.object_id": "Objektets eget nummer, som aldri gis til et annet objekt. 0 betyr at plassen er tom. Et objekt beholder plassen så lenge det lever.",
@@ -134,7 +134,7 @@
 		"property.sector_heights": "Gulv- og takhøyden til sektoren, i 16.16 fast komma. For en skrå sektor, se helningsfeltene.",
 		"property.sector_light": "Lysnivået i sektoren.",
 		"property.sector_slope": "Et skrått gulv eller tak: et punkt på det (X, Y, Z), retningen det stiger i (DX, DY) og hvor mye det stiger per enhet, alt i 16.16. Høyden et sted er Z + Rise * ((x - X) * DX + (y - Y) * DY).",
-		"property.sector_special": "Hva sektoren gjør: SRB2s spesialflagg og skadetype.",
+		"property.sector_special": "Hva sektoren gjør: spesialflagg og skadetype i SRB2.",
 		"property.sector_tag": "Sektorens første merke."
 	}
 }
