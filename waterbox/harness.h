@@ -17,6 +17,9 @@
  *   --wav FILE      write the run's sound (every step's samples) as a WAVE
  *   --savedata-out DIR  after the run, write the save data export (the files
  *                   the game wrote) under DIR, as chimera-run --export-savedata
+ *   --world PREFIX      after the last step, write the Objects and Level
+ *                       memory areas to PREFIX.objects and PREFIX.level, and
+ *                       the property table to PREFIX.json
  *   --game-state FILE   after every step, append the Game State domain's bytes
  *                   to FILE; after the run, write the property table
  *                   (GetGameProperties) to FILE.json (the properties leg)
@@ -65,6 +68,7 @@ struct harness_core
 	const uint8_t *(*savedata_buffer)(int32_t i);
 	/* the Game State domain (domain 0) and the property table naming it */
 	const uint8_t *(*game_state)(int64_t *size);
+	const uint8_t *(*domain)(int i, int64_t *size);
 	const char *(*game_properties)(void);
 	/* before each step (run-wbx's savestate legs); may be NULL */
 	void (*pre_frame)(long step);
@@ -78,6 +82,7 @@ struct harness_opts
 	const char *input;
 	const char *wav;
 	const char *game_state;
+	const char *world;
 };
 
 /* parses argv[first..]; an option it does not know is left to the caller
@@ -93,6 +98,7 @@ static int harness_parse(int argc, char **argv, int first, struct harness_opts *
 	o->input = NULL;
 	o->wav = NULL;
 	o->game_state = NULL;
+	o->world = NULL;
 	for (int i = first; i < argc; i++)
 	{
 		if (!strcmp(argv[i], "-n") && i + 1 < argc)
@@ -107,6 +113,8 @@ static int harness_parse(int argc, char **argv, int first, struct harness_opts *
 			o->input = argv[++i];
 		else if (!strcmp(argv[i], "--game-state") && i + 1 < argc)
 			o->game_state = argv[++i];
+		else if (!strcmp(argv[i], "--world") && i + 1 < argc)
+			o->world = argv[++i];
 		else if (!strcmp(argv[i], "--savedata-out") && i + 1 < argc)
 			o->savedata_out = argv[++i];
 		else if (!strcmp(argv[i], "--stall-at") && i + 1 < argc)
@@ -392,6 +400,29 @@ static int harness_run(const struct harness_core *c, const struct harness_opts *
 			return 1;
 		}
 		close(j);
+	}
+	if (o->world)
+	{
+		/* the Objects and Level memory areas after the last step, and the property table beside them */
+		static const char *const ext[3] = { "objects", "level", "json" };
+		for (int k = 0; k < 3; k++)
+		{
+			char path[4096];
+			snprintf(path, sizeof path, "%s.%s", o->world, ext[k]);
+			int64_t size = 0;
+			const uint8_t *b;
+			if (k < 2)
+				b = c->domain(k + 1, &size);
+			else
+				b = (const uint8_t *)c->game_properties(), size = (int64_t)strlen((const char *)b);
+			const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+			if (fd < 0 || write(fd, b, (size_t)size) != (ssize_t)size)
+			{
+				perror(path);
+				return 1;
+			}
+			close(fd);
+		}
 	}
 	fflush(stdout);
 	if (o->ppm && px && harness_write_ppm(o->ppm, px, w, h) != 0)

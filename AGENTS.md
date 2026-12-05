@@ -42,7 +42,8 @@ firmware.
 - `waterbox/srb2-driver.c`: the machine, and the Game State domain and its
   property table (`GetGameProperties`). `srb2-ghosts.c`: ghosts (a project's
   ghost files, ghosts in normal play, recording them; patch 0009's hooks).
-  `srb2-input.c`: the controller.
+  `srb2-input.c`: the controller. `srb2-world.c`: the Objects and Level
+  memory areas (every object, and the map's layout) and their properties.
   `wbx-entry.c`: the exports. `platform/`, `compat/`, `native-shim/`: what
   stands in for SRB2's SDL code. `platform/gl_compat.c`: the GPU bridge's
   guest half.
@@ -53,7 +54,8 @@ firmware.
   (`check-properties.py`, `timers.lua`, `spindash.txt` and `boss.lua`: the
   properties leg). `file_slots.json`'s slots: add-ons, save data, ghosts.
 - `lua/`: Lua scripts for Chimera's Lua Console: `tasinfo.lua`, the TAS info
-  overlay. They read the core's Game State properties by name (`game.get`).
+  overlay, and `mapview.lua`, a top-down map. They read the core's properties
+  by name (`game.get`).
 - `.github/workflows/chimera.yml`: CI. It gates, packages and publishes.
 - `build/`: every output. Ignored by git.
 

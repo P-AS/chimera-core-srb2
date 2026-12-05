@@ -1,0 +1,14 @@
+diff --git a/src/p_mobj.h b/src/p_mobj.h
+--- a/src/p_mobj.h
++++ b/src/p_mobj.h
+@@ -421,6 +421,10 @@
+ 	fixed_t shadowscale; // If this object casts a shadow, and the size relative to radius
+ 	INT32 dispoffset; // copy of info->dispoffset, so mobjs can be sorted independently of their type
+ 
++	// An external driver's (Chimera's core) own: the number it gave this object
++	// (0: none yet) and where it lists it. The game never reads these.
++	UINT32 chimera_id, chimera_slot;
++
+ 	// WARNING: New fields must be added separately to savegame and Lua.
+ } mobj_t;
+ 

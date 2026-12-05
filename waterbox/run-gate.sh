@@ -324,6 +324,30 @@ done
 [ "$(lim edge)" != "$(lim edge-limited)" ] && pass "movement limits teeth: -50 and 1 is left as it is, not -50 and 0" \
 	|| bad "movement limits teeth: -50 and 1 was changed to -50 and 0 - a pair a joystick can make was limited"
 
+# ---- world: the Objects and Level memory areas, read by the property table.
+# They hold the player where Game State has it, and Greenflower Zone Act 1's
+# lines as the map file has them; an object keeps its slot and ID from one
+# step to the next; native, sandboxed and rerecorded give the same bytes.
+# Teeth: Object.X and Object.Y swapped in the table does not pass.
+g="$root/build/gate"
+for n in 300 301; do
+	nat gfz1 -n $n -p 0 --input "$tests/gfz1-run.txt" --world "$g/world-$n" --game-state "$g/world-$n.state" >/dev/null
+done
+box gfz1 -n 301 -p 0 --input "$tests/gfz1-run.txt" --world "$g/world-box" >/dev/null
+box gfz1 -n 301 -p 0 --input "$tests/gfz1-run.txt" --rerecord --world "$g/world-re" >/dev/null
+r="$(python3 "$tests/check-world.py" "$g/world-300" "$g/world-301" "$data/zones.pk3" 2>&1 || true)"
+if [ "${r#ok}" != "$r" ] && cmp -s "$g/world-301.objects" "$g/world-box.objects" && cmp -s "$g/world-301.level" "$g/world-box.level" \
+	&& cmp -s "$g/world-301.objects" "$g/world-re.objects" && cmp -s "$g/world-301.level" "$g/world-re.level"; then
+	pass "world: $r; native == sandbox == rerecord"
+else
+	bad "world: $r (or the areas differ native, sandboxed, rerecorded)"
+fi
+r="$(python3 "$tests/check-world.py" "$g/world-300" "$g/world-301" "$data/zones.pk3" --swap "Object.X" "Object.Y" 2>&1 || true)"
+case "$r" in
+FAIL*) pass "world teeth: Object.X and Object.Y swapped in the table: $r" ;;
+*) bad "world teeth: Object.X and Object.Y swapped in the table still passed: $r" ;;
+esac
+
 # ---- properties: the Game State domain, by its property table
 g="$root/build/gate"
 nat gfz1 -n 400 -p 0 --input "$tests/gfz1-run.txt" --game-state "$g/props-movie-native.bin" >/dev/null

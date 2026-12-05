@@ -84,6 +84,8 @@ def main():
     if swap:
         a, b = (next(p for p in props if p["name"] == n) for n in swap)
         a["offset"], b["offset"] = b["offset"], a["offset"]
+    # the Objects and Level areas have their own test (check-world.py)
+    props = [p for p in props if p.get("domain") not in ("Objects", "Level")]
     names = [p["name"] for p in props]
     if names != WANT:
         fail(f"the table's names are {names}, not {WANT}")

@@ -68,6 +68,11 @@ static const int16_t *audio(int *n)
 	return GetAudio();
 }
 
+static const uint8_t *domain(int i, int64_t *size)
+{
+	*size = GetMemoryDomainSize(i);
+	return (const uint8_t *)GetMemoryDomainPtr(i);
+}
 static const uint8_t *game_state(int64_t *size)
 {
 	*size = GetMemoryDomainSize(0);
@@ -176,6 +181,13 @@ int main(int argc, char **argv)
 		strcat(gs_abs, o.game_state);
 		o.game_state = gs_abs;
 	}
+	static char world_abs[4096];
+	if (o.world && o.world[0] != '/' && getcwd(world_abs, sizeof world_abs - strlen(o.world) - 2))
+	{
+		strcat(world_abs, "/");
+		strcat(world_abs, o.world);
+		o.world = world_abs;
+	}
 	if (chdir(argv[1]) != 0)
 	{
 		perror(argv[1]);
@@ -203,6 +215,7 @@ int main(int argc, char **argv)
 		.savedata_size = GetSaveDataFileSize,
 		.savedata_buffer = GetSaveDataFileBuffer,
 		.game_state = game_state,
+		.domain = domain,
 		.game_properties = GetGameProperties,
 	};
 	if (c.init() != 1)

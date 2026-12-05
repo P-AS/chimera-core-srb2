@@ -42,6 +42,7 @@
 #include "chimera-platform.h"
 #include "srb2-driver.h"
 #include "srb2-input.h"
+#include "srb2-world.h"
 
 /* the engine's stack: its BSP walk, Lua and the netcode nest deep */
 #define ENGINE_STACK (16u << 20)
@@ -300,15 +301,16 @@ static void update_game_state(void)
 	}
 }
 
-int srb2_domain_count(void) { return 1; }
-const char *srb2_domain_name(int i) { return i == 0 ? "Game State" : ""; }
-UINT8 *srb2_domain_ptr(int i) { return i == 0 ? (UINT8 *)&g_state : NULL; }
-long long srb2_domain_size(int i) { return i == 0 ? (long long)sizeof g_state : 0; }
+/* Game State first, then the Objects and Level areas (srb2-world.c) */
+int srb2_domain_count(void) { return 1 + SRB2_WORLD_DOMAINS; }
+const char *srb2_domain_name(int i) { return i == 0 ? "Game State" : srb2_world_domain_name(i - 1); }
+UINT8 *srb2_domain_ptr(int i) { return i == 0 ? (UINT8 *)&g_state : srb2_world_domain_ptr(i - 1); }
+long long srb2_domain_size(int i) { return i == 0 ? (long long)sizeof g_state : srb2_world_domain_size(i - 1); }
 
 /* the property table: what the Game State block holds, by name */
 const char *srb2_game_properties(void)
 {
-	static char json[16384];
+	static char json[65536];
 	if (json[0])
 		return json;
 	int n = 0, first = 1;
@@ -357,6 +359,7 @@ const char *srb2_game_properties(void)
 	GS("Boss.Health", boss_health, "s32", "Boss", "property.boss_health");
 	GS("Boss.Max Health", boss_max_health, "s32", "Boss", "property.boss_max_health");
 	GS("Boss.Flashing", boss_flashing, "bool", "Boss", "property.boss_flashing");
+	srb2_world_properties(json, sizeof json, &n);
 	P("\n  ]\n}\n");
 #undef GS
 #undef P
@@ -375,6 +378,7 @@ void srb2_frame(void)
 	co_switch(g_engine);
 	srb2_ghosts_step();
 	update_game_state();
+	srb2_world_update();
 }
 
 int srb2_halted(void) { return g_halted; }

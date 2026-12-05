@@ -195,6 +195,31 @@ and they are read-only. Positions, floor and ceiling heights, momentum, speed an
 | `Timers.Space` | Tics left before drowning in space |
 | `Timers.Air` | Tics left before drowning underwater |
 
+### Objects and Level
+
+Two more read-only memory areas say what is in the level and how it is laid out, also copied after every step.
+Positions and heights are 16.16 fixed point. A name ending in a number in brackets is one entry of a list,
+counted from 0: `Object.X[12]`.
+
+| Property | What it is |
+|---|---|
+| `Objects.Count / Total / End` | Objects listed, objects in the level, and one past the highest slot in use |
+| `Object.ID[n]` | The number of the object in slot n, never given to another object; 0 for an empty slot. An object keeps its slot as long as it lives |
+| `Object.Type / Thing Number` | The object's type as SRB2 numbers it, and the type's number in a map editor (the RoboFish is 102) |
+| `Object.X / Y / Z`, `Momentum X / Y / Z`, `Angle` | Where it is, how it moves and which way it faces |
+| `Object.Radius / Height / Floor Z / Ceiling Z` | Its size, and the floor and ceiling at it |
+| `Object.Health / Flags / Flags 2 / Extra Flags / State` | Its health, flag bits and current state |
+| `Level.Map / Sectors / Lines / 3D Floors` | The map and how many of each it has (0 out of a level) |
+| `Sector.Floor Z / Ceiling Z / Tag / Special Flags / Damage Type / Light` | A sector, as it is now: moving floors move here |
+| `Sector.Floor Sloped / Floor Slope ...`, and the same for `Ceiling` | A slope: a point on it, the direction it rises and how far per unit |
+| `Line.X1 / Y1 / X2 / Y2 / Front Sector / Back Sector / Flags / Special / Tag` | A line and the sectors on its two sides (-1 for none) |
+| `3D Floor.Sector / Control Sector / Top Z / Bottom Z / Flags / Line` | A floor in mid-air, water and the like, and the sector it stands in |
+
+There is room for 8192 objects, 16384 sectors, 65536 lines and 16384 3D floors.
+
+`lua/mapview.lua` draws the level from above in a window of its own, around the player, with the floor heights
+and the objects; the keys = and - zoom. Open it from Chimera's Lua Console (Tools > Lua Console).
+
 ### TAS info overlay
 
 `lua/tasinfo.lua` (also attached to every `dev` and nightly release, beside the package) draws these values in the

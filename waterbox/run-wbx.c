@@ -100,6 +100,11 @@ static const uint8_t *core_game_state(int64_t *size)
 	*size = g_GetMemoryDomainSize(0);
 	return (const uint8_t *)g_GetMemoryDomainPtr(0);
 }
+static const uint8_t *core_domain(int i, int64_t *size)
+{
+	*size = g_GetMemoryDomainSize(i);
+	return (const uint8_t *)g_GetMemoryDomainPtr(i);
+}
 static const char *core_game_properties(void) { return (const char *)g_GetGameProperties(); }
 
 typedef struct { uint8_t *b; size_t len, cap, pos; } membuf;
@@ -304,6 +309,7 @@ int main(int argc, char **argv)
 		.savedata_size = core_sd_size,
 		.savedata_buffer = core_sd_buffer,
 		.game_state = core_game_state,
+		.domain = core_domain,
 		.game_properties = core_game_properties,
 		.pre_frame = pre_frame,
 	};
