@@ -222,7 +222,7 @@ and the objects; the keys = and - zoom. Open it from Chimera's Lua Console (Tool
 
 ### TAS info overlay
 
-`lua/tasinfo.lua` (also attached to every `dev` and nightly release, beside the package) draws these values in the
+`lua/tasinfo.lua` (also attached to every nightly release, beside the package) draws these values in the
 bottom right corner of the game, clear of Chimera's own display. Open it in Tools > Lua Console with an SRB2
 project loaded.
 
