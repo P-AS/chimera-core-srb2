@@ -232,8 +232,8 @@ differently: a movie made in OpenGL will not sync". (Chimera has no way for a co
 but its log.) The GL headers both builds compile against are `waterbox/compat/GL/`: Mesa's `gl.h` and the
 seven `glext.h` names and `GLchar` the renderer uses. A project saved with `renderer` `opengl` reads as
 software now (Chimera takes an unknown option as the default). The gate's `opengl` leg checks the warning and
-that the run is software's; the `engine` leg compares the GPU's character select with software's (the same
-picture to the pixel at 320x200). What follows of 8a is the record.
+that the run is software's. (The `engine` leg also compared the GPU's character select with software's, to catch
+mistakes in `gl_compat.c`; removed 2026-12-08 with that file.) What follows of 8a is the record.
 
 **`HWRENDER` is in both builds**, and changes nothing in software: the native reference built with it and the
 guest built without it gave the same Greenflower run (1000 steps: picture, sound, state). The native reference

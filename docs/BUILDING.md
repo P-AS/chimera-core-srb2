@@ -295,7 +295,7 @@ Usage: `run-gate.sh [-d <SRB2 data folder>] [-m <miniBox dir>] [-c <Chimera bund
   frontend's session does, and runs the menus into a new game. It also runs
   `opengl-hw`: with no GPU bridge offered it must warn and be the software
   renderer's run; where the machine gives the engine a GL context, through
-  the bridge, the character select drawn as in software, and the picture
+  the bridge, the picture
   right again after a rewind and a reopen. With no context
   that part is a `SKIP` line. Without `-c` the leg does not run.
 

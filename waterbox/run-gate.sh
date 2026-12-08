@@ -133,9 +133,8 @@
 #                presses for 450 steps: the same lag count as run-native's.
 #                opengl-hw with no bridge asked for warns and is the software
 #                renderer's run; where the machine gives the engine a GL
-#                context, opengl-hw through the bridge draws the character
-#                select as the software renderer does (flat fills, text, art),
-#                and a rewind and a reopen make the renderer again and draw the
+#                context, opengl-hw through the bridge: a rewind and a
+#                reopen make the renderer again and draw the
 #                straight run, with at most 16 pixels different (SRB2's
 #                renderer orders polygons by the driver's texture numbers: see
 #                tests/engine-gpu-states.py, whose teeth - the core built
@@ -734,22 +733,6 @@ if [ -n "$bundle" ]; then
 		# ran the time leg). Its verdict is the PASS lines read below, so a
 		# failure is reported there like any other.
 		states="$(LD_LIBRARY_PATH="$bundle/dll" python3 "$tests/engine-gpu-states.py" "$bundle/dll/libchimera.so" "$pkg" "$data" 2>/dev/null || true)"
-		# the character select: flat fills drawn with the renderer's imageless
-		# NOTEXTURE bound (they once drew black on the GPU, 2026-10-05, from use).
-		# The software renderer draws the same screen to the pixel at 320x200.
-		eo 300 '{"resolution": "320x200"}' --ppm "$root/build/gate/cs-soft.ppm" >/dev/null || true
-		eo 300 '{"renderer": "opengl-hw", "resolution": "320x200"}' --ppm "$root/build/gate/cs-gpu.ppm" --gpu >/dev/null || true
-		apart="$(python3 -c '
-import sys
-a, b = (open(p, "rb").read().split(b"\n", 3)[3] for p in sys.argv[1:3])
-n = len(a) // 3
-print(sum(1 for i in range(0, len(a), 3) if abs(a[i] - b[i]) + abs(a[i + 1] - b[i + 1]) + abs(a[i + 2] - b[i + 2]) > 48) * 1000 // n)' \
-			"$root/build/gate/cs-soft.ppm" "$root/build/gate/cs-gpu.ppm" 2>/dev/null || echo 1000)"
-		if [ "$apart" -le 10 ]; then
-			pass "engine: opengl-hw's character select (flat fills, text, art) is the software renderer's picture ($apart per mille of pixels apart)"
-		else
-			bad "engine: opengl-hw's character select is not the software renderer's: $apart per mille of pixels apart"
-		fi
 		if echo "$states" | grep -q "^PASS rewind" && echo "$states" | grep -q "^PASS reopen"; then
 			pass "engine: opengl-hw on the GPU ($driver): a rewind and a reopen make the renderer again and draw the straight run ($(echo "$states" | grep '^straight' | sed 's/^straight: //'))"
 		else
