@@ -53,7 +53,8 @@ firmware.
   package carries.
 - `waterbox/tests/`: the gate's movies and helper scripts
   (`check-properties.py`, `timers.lua`, `spindash.txt` and `boss.lua`: the
-  properties leg). `file_slots.json`'s slots: add-ons, save data, ghosts.
+  properties leg); `check-picture.py` and
+  `gfz1-picture.json`: the picture of Greenflower for each renderer. `file_slots.json`'s slots: add-ons, save data, ghosts.
 - `lua/`: Lua scripts for Chimera's Lua Console: `tasinfo.lua`, the TAS info
   overlay, and `mapview.lua`, a top-down map. They read the core's properties
   by name (`game.get`).

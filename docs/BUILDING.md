@@ -278,7 +278,7 @@ intro) and Greenflower Zone Act 1, the movies in `waterbox/tests/`, and two
 PWADs the gate makes (a GME song and a tracker module). The legs, as the
 script's header lists them, each with its teeth: equivalence, steps,
 savestates, input, properties, audio, files, exports, declaration, settings,
-resolution, opengl, engine and time.
+resolution, opengl, picture, engine and time.
 
 Usage: `run-gate.sh [-d <SRB2 data folder>] [-m <miniBox dir>] [-c <Chimera bundle or build/>]`
 
@@ -290,7 +290,7 @@ Usage: `run-gate.sh [-d <SRB2 data folder>] [-m <miniBox dir>] [-c <Chimera bund
   frontend's session does, and runs the menus into a new game. It also runs
   `opengl-hw`: with no GPU bridge offered it must warn and be the software
   renderer's run; where the machine gives the engine a GL context, through
-  the bridge, the picture
+  the bridge, Greenflower Zone Act 1 drawn as recorded, and the picture
   right again after a rewind and a reopen. With no context
   that part is a `SKIP` line. Without `-c` the leg does not run.
 

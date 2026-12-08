@@ -127,6 +127,11 @@
 #                bridge and that the machine draws in software, and the run is
 #                the software renderer's, sandboxed and native. Its teeth - the
 #                software renderer asked for warns of nothing
+#   picture      Greenflower Zone Act 1 after 200 steps is drawn by the
+#                software renderer as recorded in tests/gfz1-picture.json (the
+#                average colour of each of 40 parts of the picture:
+#                tests/check-picture.py); its teeth - Act 2's picture does not
+#                pass. The engine leg does the same for opengl-hw
 #   engine       (with -c) Chimera's own engine opens the package, as the
 #                frontend's session does (the required exports, the declaration,
 #                the firmware, Init), and runs the menus-to-new-game movie's
@@ -696,6 +701,23 @@ else
 	bad "opengl: the native reference did not fall back to software as it says"
 fi
 
+# ---- picture: Greenflower Zone Act 1 as the software renderer draws it
+content gfz2 '{"warp": "2", "resolution": "320x200"}'
+picture() { python3 "$tests/check-picture.py" "$1" "$tests/gfz1-picture.json" "$2" 2>&1; }
+shot() { rm -f "$root/build/gate/$2.ppm"; box "$1" -n 200 -p 0 --ppm "$root/build/gate/$2.ppm" >/dev/null; }
+shot glsoft gfz1-software
+shot gfz2 gfz2-software
+if r="$(picture "$root/build/gate/gfz1-software.ppm" software)"; then
+	pass "picture: the software renderer draws Greenflower Zone Act 1 ($r)"
+else
+	bad "picture: the software renderer's Greenflower Zone Act 1 is not as recorded: $r (build/gate/gfz1-software.ppm)"
+fi
+if r="$(picture "$root/build/gate/gfz2-software.ppm" software)"; then
+	bad "picture teeth: Act 2 passes as Act 1 - the leg cannot fail"
+else
+	pass "picture teeth: Act 2's picture is not Act 1's ($r)"
+fi
+
 # ---- engine: the package through Chimera's libchimera
 if [ -n "$bundle" ]; then
 	sh "$here/build-package.sh" -m "${mb:-$MINIBOX_DIR}" -o "$root/build/gate/package" >/dev/null
@@ -733,6 +755,23 @@ if [ -n "$bundle" ]; then
 		# ran the time leg). Its verdict is the PASS lines read below, so a
 		# failure is reported there like any other.
 		states="$(LD_LIBRARY_PATH="$bundle/dll" python3 "$tests/engine-gpu-states.py" "$bundle/dll/libchimera.so" "$pkg" "$data" 2>/dev/null || true)"
+		# Greenflower Zone Act 1 as the OpenGL renderer draws it
+		gpushot() {
+			rm -f "$root/build/gate/$2.ppm"
+			eo 200 "{\"renderer\": \"opengl-hw\", \"resolution\": \"320x200\", \"warp\": \"$1\"}" --gpu --ppm "$root/build/gate/$2.ppm" >/dev/null || true
+		}
+		gpushot 1 gfz1-opengl
+		gpushot 2 gfz2-opengl
+		if r="$(picture "$root/build/gate/gfz1-opengl.ppm" opengl)"; then
+			pass "engine: opengl-hw draws Greenflower Zone Act 1 ($r)"
+		else
+			bad "engine: opengl-hw's Greenflower Zone Act 1 is not as recorded: $r (build/gate/gfz1-opengl.ppm)"
+		fi
+		if r="$(picture "$root/build/gate/gfz2-opengl.ppm" opengl)"; then
+			bad "engine teeth: opengl-hw's Act 2 passes as Act 1 - the check cannot fail"
+		else
+			pass "engine teeth: opengl-hw's Act 2 is not Act 1 ($r)"
+		fi
 		if echo "$states" | grep -q "^PASS rewind" && echo "$states" | grep -q "^PASS reopen"; then
 			pass "engine: opengl-hw on the GPU ($driver): a rewind and a reopen make the renderer again and draw the straight run ($(echo "$states" | grep '^straight' | sed 's/^straight: //'))"
 		else
