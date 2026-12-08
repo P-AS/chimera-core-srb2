@@ -71,7 +71,7 @@ own options, given to the game when it starts.
 | Unlock All Maps in Record Attack and NiGHTS Mode | Off | |
 | Unlock All Secrets | Off | |
 | Resolution | 1280x800 | SRB2's video modes, plus 2560x1440 and 3840x2160, shown with square pixels. The game plays the same at every one |
-| Renderer | software | software, or opengl-hw: SRB2's OpenGL renderer on this computer's graphics card through Chimera's GPU bridge. opengl-hw is fast, but its picture depends on the graphics driver. Where Chimera has no GPU bridge it draws in software, which plays differently, and the log warns. The renderer is part of the game, so a movie must be played back with the renderer it was made with |
+| Renderer | software | software, or opengl-hw: SRB2's OpenGL renderer on this computer's graphics card through Chimera's GPU bridge. opengl-hw is fast, but its picture depends on the graphics driver. It needs a Chimera that can give a core OpenGL's compatibility profile (added 2026-12-08). Where Chimera has no GPU bridge, or is older than that, it draws in software, which plays differently, and the log warns. The renderer is part of the game, so a movie must be played back with the renderer it was made with |
 | OpenGL Shaders | On | Changes only the picture |
 | Start Map | (empty) | A map number to start in. Empty: the intro and the title screen |
 | Start Map Character | (empty) | A character's skin name, for example knuckles. Empty: Sonic |

@@ -735,9 +735,8 @@ if [ -n "$bundle" ]; then
 		# failure is reported there like any other.
 		states="$(LD_LIBRARY_PATH="$bundle/dll" python3 "$tests/engine-gpu-states.py" "$bundle/dll/libchimera.so" "$pkg" "$data" 2>/dev/null || true)"
 		# the character select: flat fills drawn with the renderer's imageless
-		# NOTEXTURE bound, which drew black on the GPU until gl_compat.c took an
-		# imageless texture as texturing off (2026-10-05, from use). The
-		# software renderer draws the same screen to the pixel at 320x200.
+		# NOTEXTURE bound (they once drew black on the GPU, 2026-10-05, from use).
+		# The software renderer draws the same screen to the pixel at 320x200.
 		eo 300 '{"resolution": "320x200"}' --ppm "$root/build/gate/cs-soft.ppm" >/dev/null || true
 		eo 300 '{"renderer": "opengl-hw", "resolution": "320x200"}' --ppm "$root/build/gate/cs-gpu.ppm" --gpu >/dev/null || true
 		apart="$(python3 -c '

@@ -106,7 +106,7 @@ ECL_EXPORT const char *GetLoadError(void) { return g_load_error; }
  *   renderer        software, SRB2's software renderer; opengl-hw, its OpenGL
  *                   renderer on the machine's GPU through Chimera's bridge
  *                   (which Chimera offers only to a renderer named -hw)
- *                   (platform/ogl_chimera.c, gl_compat.c): its picture not
+ *                   (platform/ogl_chimera.c, gl_bridge.c): its picture not
  *                   deterministic, the game is - in software, with a warning
  *                   in the log, when the host offers no bridge. The renderer
  *                   is part of the game (a few things play differently in

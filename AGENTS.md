@@ -26,7 +26,8 @@ firmware.
   does).
 - `waterbox/compat/GL/`: the GL headers SRB2's OpenGL renderer compiles
   against (Mesa's `gl.h`, and the few `glext.h` names it uses). The renderer
-  draws only on the GPU, through Chimera's bridge (`platform/gl_compat.c`).
+  draws only on the GPU, through Chimera's bridge, on a context of OpenGL's
+  compatibility profile (`waterbox.config`'s `video.glProfile`).
 - `waterbox/check-portable.sh`: run on every aarch64 link. Everything built
   here must leave register x18 alone (`-ffixed-x18` in `guest.mk`): Windows keeps the TEB there and macOS clears it, so code
   using it ties the package to Linux. It also lists what the guest kit (now
@@ -45,7 +46,7 @@ firmware.
   `srb2-input.c`: the controller. `srb2-world.c`: the Objects and Level
   memory areas (every object, and the map's layout) and their properties.
   `wbx-entry.c`: the exports. `platform/`, `compat/`, `native-shim/`: what
-  stands in for SRB2's SDL code. `platform/gl_compat.c`: the GPU bridge's
+  stands in for SRB2's SDL code. `platform/gl_bridge.c`: the GPU bridge's
   guest half.
 - `waterbox/waterbox.config`, `default_keybinds.json`, `file_slots.json`: the
   declaration, written by hand. `package-licenses.json`: the licence terms the

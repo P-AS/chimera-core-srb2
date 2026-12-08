@@ -46,8 +46,8 @@ the guest build), following Chimera's `docs/porting-a-core.md` and `docs/game-co
     slow. **Removed 2026-10-11** (user-decided): too slow to be useful, with software and `opengl-hw`
     covering every use, and it weighed on the repository, the package (10.2 MB, now 4.8) and CI. See "OpenGL".
   - [x] **8b.** `renderer` `opengl-hw`: the same renderer through Chimera's GPU bridge, onto the machine's
-    GPU, falling back to software, with a warning in the log, when there is no bridge: `platform/gl_compat.c` (GL 1.x on the bridge's
-    core profile), the rebuild when the context moves (`chimera_gl_step`, patch 0008). Gate: the `engine` leg's
+    GPU, falling back to software, with a warning in the log, when there is no bridge: `platform/gl_bridge.c` (a context of OpenGL's
+    compatibility profile), the rebuild when the context moves (`chimera_gl_step`, patch 0008). Gate: the `engine` leg's
     GPU checks. Setting `glShaders` (`gr_shaders`). See "OpenGL".
 
 ## Upstream
@@ -268,40 +268,23 @@ Its cost is softpipe's (no JIT, no SIMD dispatch, by design), measured per frame
 Flycast's softpipe is ~0.12 s a 640x480 frame, so this is softpipe's normal range. It is a renderer for
 checking and encoding a movie, not for playing one: that is 8b's.
 
-**8b, the bridge.** Chimera's GPU bridge carries only the calls on miniBox's master list
-(`source/gl/gl-entry-points.txt`), which has no fixed-function GL, and on Linux it asks EGL for a 3.3 context,
-which is a core profile; SRB2's renderer is GL 1.x (matrix stacks, client-side arrays, `glTexEnv`,
-`glAlphaFunc`, lights and materials for models: ~30 of its ~80 calls) and its GLSL uses the compatibility
-built-ins. The core cannot change Chimera (a third-party core), so the translation is the core's own,
-`platform/gl_compat.c`, between `GetGLFunc` and the bridge:
+**8b, the bridge.** SRB2's renderer is written for OpenGL 1.x (matrix stacks, client-side arrays,
+`glTexEnv`, `glAlphaFunc`, lights and materials for models), and Chimera's GPU bridge makes a context of
+OpenGL's core profile, which has none of that, unless a package asks otherwise. Since 2026-12-08 Chimera lets a
+package ask for the compatibility profile, which has all of it (`video.glProfile` in `waterbox.config`,
+Chimera's `docs/gpu-bridge.md`), and the core asks. The renderer's calls reach the driver as they are.
 
-- **matrices**: the three stacks kept in the core and handed to every program as uniforms (each program
-  remembers the version it was given, so a draw sends only what changed); `glGetFloatv` of them answered here.
-- **arrays**: client arrays streamed into buffers of the core's under a vertex array of its own, at fixed
-  attribute locations (0 vertex, 1 colour, 2 and 4 texture coordinates, 3 normal); arrays in the renderer's own
-  buffers (models, the sky) pointed at in place; client indices into an element buffer. A disabled array is the
-  current value (`glColor4ubv`, `glMultiTexCoord2f`).
-- **fixed stages**: with no program of the renderer's in use, one of the core's: the texture environment
-  (modulate, replace) on two units (the wipes' fade mask), the alpha test, the one light models use.
-- **GLSL**: the renderer's shaders rewritten for GLSL 3.30, whole word by whole word (`gl_Vertex`,
-  `gl_ModelViewMatrix`, `gl_FrontColor`, `gl_TexCoord`, `gl_FragColor`, `texture2D`...), `#version` lines
-  dropped, and the alpha test run after the shader's own `main` (renamed), as the fixed stage after a shader
-  does. A program given no vertex stage gets one.
-- **textures**: luminance-alpha and alpha formats as RGBA with a swizzle (the fixed stages know an alpha-only
-  texture modulates alpha alone), `GL_GENERATE_MIPMAP` as `glGenerateMipmap`, `GL_CLAMP` as clamp-to-edge.
-- **imageless textures**: GL 1.x draws a unit whose texture has no image as if texturing were off; a core
-  shader sampling one reads black. The renderer binds such a name (`NOTEXTURE_NUM`) for flat fills, so the
-  character select's backgrounds drew black on the GPU (found in use, 2026-10-05) until the fixed stages
-  learned which textures have an image (`glTexImage2D`, `glCopyTexImage2D`). Gate: the `engine` leg compares
-  the GPU's character select with the Mesa's (with software's since 2026-10-11).
-- **strings**: `GL_EXTENSIONS` answered from `glGetStringi`; and each string kept in a buffer of its own -
-  the bridge copies a returned string into one guest buffer, so `GL_VERSION` read back as the renderer's name
-  and the mipmap check failed.
-- **framebuffer**: a context made with no surface has no default framebuffer; the renderer draws into the
-  core's, read back once a frame (`glReadPixels`, rows flipped).
+What the core still does is in `platform/gl_bridge.c`: it answers `GetGLFunc` with the bridge's wrappers, and
+since a context made with no window has no default framebuffer, it makes one for the renderer to draw into and
+reads it back once a frame (`glReadPixels`, rows flipped). A Chimera older than that change ignores the request
+and makes a core-profile context: the core sees that, warns in the log and draws in software.
+
+Before that change the core translated OpenGL 1.x into core-profile calls itself (`platform/gl_compat.c`,
+about 1500 lines: its own matrix stacks, fixed stages and rewritten shaders). That file is gone.
+`glShadeModel(GL_FLAT)`, which it drew smooth, is now the driver's.
 
 The bridge's guest half is generated at build time by miniBox's `source/gl/gen-gl-bridge.py` from glad's
-declarations (`waterbox/glad`, the copy Chimera's engine vendors) for the 88 entry points the core calls
+declarations (`waterbox/glad`, the copy Chimera's engine vendors) for the entry points the core calls
 (`waterbox/gl-bridge-list.txt`), with the master list's opcodes. The core exports `SetGpuBridge` (the engine
 offers the bridge before `Init`) and `StateLoaded`.
 
@@ -309,12 +292,12 @@ offers the bridge before `Init`) and `StateLoaded`.
 longer means - after a load in the same session (the engine mints a new context id on every load) and in a
 new session (a project closed and opened again: the bridge's context outlives sessions). So at the top of
 every step, a moved context id or a `StateLoaded` since makes the renderer forget and rebuild
-(`chimera_gl_step`): every object the core ever made in the driver is deleted at once - their names are
-listed where a state does not reach (`ECL_INVISIBLE`) - then the renderer forgets its names without deleting
-any (patch 0008's `HWR_ContextLost`: the texture cache, light tables, screen and palette textures, shader
-programs, the sky's and models' buffers), the core's own objects are made again, and then the renderer's
-(`HWR_ContextRestored`: its states, the fallback shader, its shaders, palettes and model buffers; textures and
-light tables as they are next used). In that order, so no stale name can delete an object made since.
+(`chimera_gl_step`): the renderer forgets its names without deleting any, since by now they may name other
+objects (patch 0008's `HWR_ContextLost`: the texture cache, light tables, screen and palette textures, shader
+programs, the sky's and models' buffers), the core makes its framebuffer again and turns the renderer's two
+client arrays back on, and then the renderer's objects are made again (`HWR_ContextRestored`: its states, the
+fallback shader, its shaders, palettes and model buffers; textures and light tables as they are next used). The
+old objects go with the old context: Chimera makes a fresh one on a load and ends it with its last session.
 
 `tests/engine-gpu-states.py`, through Chimera's engine on the GPU: a straight run, a rewind (state saved at
 150, loaded at 250), and the state loaded into a second session; steps 151-300 of both must be the straight
@@ -351,10 +334,7 @@ that will not start), `opengl-hw` drew on the Mesa and said so (in software, wit
 **`glShaders`** (`gr_shaders`) is a setting: the renderer's shaders, or its fixed stages - about 2.5 times
 faster on the Mesa, and the picture's alone.
 
-Not done: `glShadeModel(GL_FLAT)` (the renderer leaves it after drawing a model) is drawn smooth - the sky
-dome's colours after a model, at most; `video.drawEveryFrame` is not needed (the core exports no
-`SetRenderingEnabled`, so it always draws). Windows makes the bridge's context with `wglCreateContext`, a
-compatibility profile, where everything here is equally valid; not yet run there.
+`video.drawEveryFrame` is not needed (the core exports no `SetRenderingEnabled`, so it always draws).
 
 ## Resolution (2026-10-04, user-decided)
 

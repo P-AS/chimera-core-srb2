@@ -4,10 +4,11 @@
  * answers it.
  *
  * The answer is the machine's GPU, outside the sandbox, through the GPU bridge
- * Chimera offers: GetGLFunc is gl_compat.c's, which turns the renderer's GL
- * 1.x into the core GL the bridge carries, and a finished frame is read back
- * from its framebuffer (chimera_gl_frame) before the renderer draws the screen
- * texture back for the next frame's effects, as upstream does after its swap.
+ * Chimera offers, on a context of OpenGL's compatibility profile, so the
+ * renderer's calls reach the driver as they are (gl_bridge.c). A finished
+ * frame is read back from the framebuffer there (chimera_gl_frame) before the
+ * renderer draws the screen texture back for the next frame's effects, as
+ * upstream does after its swap.
  * The GL is not the machine's: a state brings back names the driver no longer
  * means, so at the top of every step a moved context (the bridge's id) or a
  * state loaded since makes the renderer forget every name and make its
@@ -69,18 +70,15 @@ void chimera_gl_step(void)
 #ifdef CHIMERA_GUEST
 	if (!g_bridged)
 		return;
-	const uint64_t live = glc_context_id();
+	const uint64_t live = glb_context_id();
 	if (!g_loaded && (live == 0 || live == g_context))
 		return;
-	/* every object deleted, every name forgotten, then this core's GL and the
-	 * renderer's made again - in that order, so no stale name can delete an
-	 * object made since (gl_compat.c, hw_main.c's HWR_ContextLost) */
+	/* every name forgotten, none deleted (hw_main.c's HWR_ContextLost), then
+	 * the framebuffer and the renderer's objects made again */
 	fprintf(stderr, "chimera: the GL context moved (%s); the renderer is made again\n",
 		g_loaded ? "a state was loaded" : "a new context");
-	glc_forget();
 	HWR_ContextLost();
-	if (!glc_restore(g_w, g_h))
-		I_Error("OpenGL: the renderer could not be made again in the bridge's context");
+	glb_restore(g_w, g_h);
 	HWR_ContextRestored();
 	g_context = live;
 	g_loaded = 0;
@@ -90,7 +88,7 @@ void chimera_gl_step(void)
 void *GetGLFunc(const char *proc)
 {
 #ifdef CHIMERA_GUEST
-	return g_bridged ? glc_proc(proc) : NULL;
+	return g_bridged ? glb_proc(proc) : NULL;
 #else
 	(void)proc;
 	return NULL;
@@ -105,14 +103,14 @@ boolean LoadGL(void)
 	{
 		g_w = BASEVIDWIDTH;
 		g_h = BASEVIDHEIGHT;
-		if (!g_bridge_fn || !glc_start((void *)(uintptr_t)g_bridge_fn, g_w, g_h))
+		if (!g_bridge_fn || !glb_start((void *)(uintptr_t)g_bridge_fn, g_w, g_h))
 		{
 			fprintf(stderr, "chimera: WARNING: no GPU bridge for the OpenGL renderer (%s)\n",
 				g_bridge_fn ? "Chimera's would not start" : "Chimera offered none");
 			return false;
 		}
 		g_bridged = 1;
-		g_context = glc_context_id();
+		g_context = glb_context_id();
 		fprintf(stderr, "chimera: OpenGL on the GPU outside the sandbox, through Chimera's bridge\n");
 	}
 	return SetupGLfunc();
@@ -132,7 +130,8 @@ boolean OglSdlSurface(INT32 w, INT32 h)
 #ifdef CHIMERA_GUEST
 	if (!g_bridged)
 		return false;
-	glc_surface(w, h);
+	if (w != g_w || h != g_h)
+		glb_surface(w, h);
 	g_w = w;
 	g_h = h;
 	free(g_scratch);
@@ -183,7 +182,7 @@ void OglSdlFinishUpdate(boolean waitvbl)
 	HWR_DrawScreenFinalTexture(vid.width, vid.height);
 #ifdef CHIMERA_GUEST
 	if (g_bridged && g_frame && g_scratch)
-		glc_read_frame(g_frame, g_scratch, g_w, g_h);
+		glb_read_frame(g_frame, g_scratch, g_w, g_h);
 #endif
 
 	GClipRect(0, 0, vid.width, vid.height, NZCLIP_PLANE);

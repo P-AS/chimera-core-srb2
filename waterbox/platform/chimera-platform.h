@@ -26,14 +26,13 @@ void chimera_video_set_renderer(int mode);
 void chimera_gl_bridge_offer(uint64_t fn);
 void chimera_gl_state_loaded(void);
 void chimera_gl_step(void);
-/* platform/gl_compat.c: GL 1.x on the bridge's core-profile context */
-int glc_start(void *bridge, int w, int h);
-void glc_surface(int w, int h);
-uint64_t glc_context_id(void);
-void glc_forget(void);
-int glc_restore(int w, int h);
-void glc_read_frame(uint32_t *out, uint32_t *scratch, int w, int h);
-void *glc_proc(const char *name);
+/* platform/gl_bridge.c: the bridge's guest half and the framebuffer */
+int glb_start(void *bridge, int w, int h);
+void glb_surface(int w, int h);
+uint64_t glb_context_id(void);
+void glb_restore(int w, int h);
+void glb_read_frame(uint32_t *out, uint32_t *scratch, int w, int h);
+void *glb_proc(const char *name);
 /* which one draws: 1 OpenGL, 0 software (OpenGL asked for and not had) */
 int chimera_video_opengl(void);
 /* the engine's screen, through its palette, as BGRA (platform/i_video.c) */
