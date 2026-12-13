@@ -194,6 +194,9 @@ CHIMERA_CORES_DIR=<chimera>/build/Cores <chimera>/build/meson-linux/source/ui/te
   variable as "SRB2's console variable cam_speed", not as a bare
   `cam_speed`. When you edit an older section that is not written this way,
   rewrite the part you touch.
+- Commit and push straight to `main`. Do not make a branch or a pull request
+  for a change unless you are asked to: this repository does not get fast
+  updates and does not need them.
 - Commit messages: subject `topic: what changed`, for example
   `settings: Field of View is a setting, 90 by default`. Body: short - what
   changed, why, and how it was tested, with the numbers. A list is fine.
