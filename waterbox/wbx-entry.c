@@ -32,7 +32,10 @@
 #define SAMPLES_PER_STEP (AUDIO_RATE / 35)
 
 static char g_load_error[1024];
-/* output, not the machine: not in a savestate */
+/* output, not the machine: not in a savestate. A Turbo seek (frames run
+ * without drawing) stores states that must match states stored after the
+ * same frames drawn, so the picture must stay out of them: it is allocated
+ * with alloc_invisible, which no state holds. */
 static uint32_t *g_video;
 static int16_t *g_audio;
 /* the export's copy of the level being recorded as a ghost: a demo's buffer

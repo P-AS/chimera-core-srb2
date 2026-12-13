@@ -743,3 +743,18 @@ This core follows:
   same; console variables are named as "SRB2's console variable cam_speed".
 - The property table's buffer grew from 8 to 16 KiB, as the longer descriptions came close to 8 KiB.
 - Older sections of the documents stay as they are until somebody edits them.
+
+## Turbo seek states (2026-12-13)
+
+Chimera's Turbo seek runs frames without drawing them and stores states on the way. A state stored there must be the
+same bytes as one stored after the same frames drawn, or TAStudio's state history check reports it as bad. The
+picture handed out (`g_video`) is allocated with `alloc_invisible`, which no state holds, so this core already has
+what the dsda core's fix (2026-12-11) gave its picture. The drawing switch (`g_render`) is `ECL_INVISIBLE` too. The
+comment on `g_video` now says why.
+
+Chimera asks every core's test script to run its check (docs/porting-a-core.md). The engine leg (with -c) now makes
+a project of Greenflower Zone Act 1's run (`tests/gfz1-run.txt`, turned into Chimera's movie text by
+`tests/make-chimera-movie.py`) and runs `chimera-run --check-turbo-states 300,600,900` on it: the states stored at
+those tics drawn and not drawn are the same bytes (58 MB each; about 3 seconds for its 4 runs). Its teeth: with
+`g_video` allocated by `calloc` (ordinary memory) the check fails at all three tics, 256,199 bytes different. Tested
+against Chimera ac2cbf81. The core's drawing on the card (opengl-hw) was not run through the check.
