@@ -198,8 +198,25 @@ CHIMERA_CORES_DIR=<chimera>/build/Cores <chimera>/build/meson-linux/source/ui/te
   for a change unless you are asked to: this repository does not get fast
   updates and does not need them.
 - Commit messages: subject `topic: what changed`, for example
-  `settings: Field of View is a setting, 90 by default`. Body: short - what
-  changed, why, and how it was tested, with the numbers. A list is fine.
+  `settings: Field of View is a setting, 90 by default`. The body
+  opens with two lines for the people who use the core, as Chimera's own
+  `AGENTS.md` asks (chimera#822):
+
+  ```
+  For TASers: <one or two plain sentences: what changes for someone making
+  a TAS, and why it matters>
+  Impact: <Update now | Worth updating | Minor | Internal>
+  ```
+
+  `Update now` is for a change without which a movie may desync or fail to
+  replay, work may be lost, or the core crashes; `Worth updating` for a fix
+  or a feature people will notice; `Minor` for a rare case or a small
+  polish; `Internal` when nothing changes for users (tests, CI, the build,
+  documents for developers). The nightly's release notes are built from the
+  two lines, and a commit without both is listed there under "Not
+  described". The rest of the body is short: what changed, why, and how it
+  was tested, with the numbers. A list is fine. The commit ends with its
+  body: no assistant or session lines.
 - Do not edit `.github/workflows` unless the task is the workflow.
 - Never credit an AI model or tool in a commit or pull request: no
   `Co-Authored-By:` (or similar) trailer for it, and no "Generated with"
