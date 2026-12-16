@@ -6,7 +6,7 @@ usage: engine-gpu-states.py <libchimera.so> <srb2.chimeraCore> <data folder> [se
 The renderer opengl-hw draws on the machine's GPU through Chimera's bridge, and
 the GL there is not the machine's: a state brings back object names the driver
 no longer means. The core rebuilds when the context moves (ogl_chimera.c's
-chimera_gl_step). This checks that it does, three ways, on Greenflower:
+chimera_gl_step). This checks that it does, on Greenflower:
 
   straight   300 steps, every step's picture
   rewind     150 steps, a state saved, 100 more, the state loaded, then on to
@@ -14,6 +14,14 @@ chimera_gl_step). This checks that it does, three ways, on Greenflower:
   reopen     the state loaded into a second session in the same process
              (the bridge's context outlives a session, as a project closed and
              opened again): steps 151-300 again
+  names      20 times: the last state loaded, 10 steps, a state saved. OpenGL
+             numbers its objects, and Chimera keeps the numbers a loaded state
+             holds taken, so a renderer that does not delete its old objects'
+             numbers gets higher ones at every load. The highest number of
+             each kind, which every state holds (miniBox's
+             ChimeraGlNameMarks), must be no higher after the last load than
+             after the fifth, but for a few textures the level shows later
+  same       one state loaded, 10 steps, saved, twice over: the same bytes
 
 The pictures are the GPU's, so they are compared run to run on one machine,
 never to a reference, and not exactly. SRB2's OpenGL renderer sorts its
@@ -35,6 +43,7 @@ import zlib
 import tempfile
 import json
 import os
+import struct
 import sys
 import time
 import zipfile
@@ -193,6 +202,52 @@ if made < 1:
     diff = diff or ["no rebuild"]
 print(("FAIL" if diff else "PASS") + f" reopen ({made} rebuild): the state in a second session, steps 151-300 {'differ at ' + str(diff[:5]) if diff else 'are the straight run'} (at most {most} seam pixels apart)")
 ok &= not diff
+
+KINDS = ["texture", "buffer", "framebuffer", "renderbuffer", "sampler", "query",
+         "vertexarray", "pipeline", "transformfeedback", "program", "asmprogram", "list"]
+
+
+def marks(blob):
+    """the highest OpenGL name of each kind, from the guest's record in a state
+    (miniBox's gl-bridge.h: ChimeraGlNameMarksLive)"""
+    at = -1
+    while True:
+        at = blob.find(MARKS_MAGIC, at + 1)
+        if at < 0:
+            sys.exit("no record of the OpenGL names in the state")
+        kinds, *high = struct.unpack_from("<17I", blob, at + 4)
+        if len(KINDS) <= kinds <= 16 and blob[at + 72:at + 76] == LIVE_MAGIC:
+            return dict(zip(KINDS, high))
+
+
+MARKS_MAGIC = struct.pack("<I", 0x4B52414D)
+LIVE_MAGIC = struct.pack("<I", 0x4556494C)
+LATER = 8  # textures first drawn between the fifth load and the last
+
+kept, seen = state, []
+for _ in range(20):
+    load(s, kept)
+    for i in range(10):
+        step(s, 0)
+    kept = save(s)
+    seen.append(marks(kept))
+early, late = seen[4], seen[-1]
+grew = [k for k in KINDS if late[k] > early[k] + (LATER if k == "texture" else 0)]
+print(("FAIL" if grew else "PASS") + " names: the highest OpenGL names after 5 and after 20 loads: "
+      + ", ".join(f"{k} {early[k]} and {late[k]}" for k in KINDS if late[k]))
+ok &= not grew
+
+blobs = []
+for _ in range(2):
+    load(s, state)
+    for i in range(10):
+        step(s, 0)
+    blobs.append(save(s))
+apart_bytes = abs(len(blobs[0]) - len(blobs[1])) + sum(
+    x != y for k in range(0, len(blobs[0]), 4096) if blobs[0][k:k + 4096] != blobs[1][k:k + 4096]
+    for x, y in zip(blobs[0][k:k + 4096], blobs[1][k:k + 4096]))
+print(("FAIL" if apart_bytes else "PASS") + f" same: two loads of one state, 10 steps after each: {apart_bytes} bytes differ")
+ok &= not apart_bytes
 ce.ce_session_free(s)
 os.dup2(saved_err, 2)
 sys.exit(0 if ok else 1)

@@ -9,9 +9,9 @@
  * frame is read back from the framebuffer there (chimera_gl_frame) before the
  * renderer draws the screen texture back for the next frame's effects, as
  * upstream does after its swap.
- * The GL is not the machine's: a state brings back names the driver no longer
- * means, so at the top of every step a moved context (the bridge's id) or a
- * state loaded since makes the renderer forget every name and make its
+ * The GL is not the machine's: a state brings back names whose objects are
+ * gone, so at the top of every step a moved context (the bridge's id) or a
+ * state loaded since makes the renderer delete every name and make its
  * objects again (chimera_gl_step, patches/0008).
  *
  * No bridge offered, or one that will not start, and LoadGL fails: the engine
@@ -35,6 +35,8 @@
 #include "hardware/r_opengl/r_opengl.h"
 #include "hardware/hw_main.h"
 
+#include <emulibc.h>
+
 #include "chimera-platform.h"
 
 /* what upstream's ogl_sdl.c defines for r_opengl */
@@ -49,11 +51,13 @@ static INT32 g_w, g_h;
 
 /* the bridge: the host's callback (offered before Init), whether the renderer
  * draws through it, the context its objects were made in, and whether a state
- * was loaded since the last step */
+ * was loaded since the last step. The last two are the host's, not the
+ * machine's, and stay out of savestates (ECL_INVISIBLE): the id is another
+ * one after every load, so two loads of one state would not save the same */
 static uint64_t g_bridge_fn;
 static int g_bridged;
-static uint64_t g_context;
-static int g_loaded;
+static ECL_INVISIBLE uint64_t g_context;
+static ECL_INVISIBLE int g_loaded;
 
 void chimera_gl_bridge_offer(uint64_t fn)
 {
@@ -73,8 +77,10 @@ void chimera_gl_step(void)
 	const uint64_t live = glb_context_id();
 	if (!g_loaded && (live == 0 || live == g_context))
 		return;
-	/* every name forgotten, none deleted (hw_main.c's HWR_ContextLost), then
-	 * the framebuffer and the renderer's objects made again */
+	/* every name deleted (hw_main.c's HWR_ContextLost, and glb_restore for the
+	 * framebuffer's), then the framebuffer and the renderer's objects made
+	 * again. Chimera keeps the old names taken in the new context, so one that
+	 * is only forgotten stays taken, and the numbers rise with every load */
 	fprintf(stderr, "chimera: the GL context moved (%s); the renderer is made again\n",
 		g_loaded ? "a state was loaded" : "a new context");
 	HWR_ContextLost();
@@ -257,6 +263,7 @@ void *hwSym(const char *funcName, void *handle)
 	GETFUNC(UpdateLightTable);
 	GETFUNC(ClearLightTables);
 	GETFUNC(SetScreenPalette);
+	GETFUNC(DeleteVBO);
 	GETFUNC(ContextLost);
 	GETFUNC(ContextRestored);
 

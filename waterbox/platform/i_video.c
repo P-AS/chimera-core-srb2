@@ -154,6 +154,7 @@ void VID_StartupOpenGL(void)
 	HWD.pfnUpdateLightTable = hwSym("UpdateLightTable", NULL);
 	HWD.pfnClearLightTables = hwSym("ClearLightTables", NULL);
 	HWD.pfnSetScreenPalette = hwSym("SetScreenPalette", NULL);
+	HWD.pfnDeleteVBO = hwSym("DeleteVBO", NULL);
 	HWD.pfnContextLost = hwSym("ContextLost", NULL);
 	HWD.pfnContextRestored = hwSym("ContextRestored", NULL);
 

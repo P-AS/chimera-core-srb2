@@ -1,13 +1,17 @@
 diff --git a/src/hardware/hw_drv.h b/src/hardware/hw_drv.h
-index a5fdc00a4..f0f184efc 100644
+index a5fdc00a4..af9b9a146 100644
 --- a/src/hardware/hw_drv.h
 +++ b/src/hardware/hw_drv.h
-@@ -75,6 +75,13 @@ EXPORT void HWRAPI(UpdateLightTable)(UINT32 id, RGBA_t *hw_lighttable);
+@@ -75,6 +75,17 @@ EXPORT void HWRAPI(UpdateLightTable)(UINT32 id, RGBA_t *hw_lighttable);
  EXPORT void HWRAPI(ClearLightTables)(void);
  EXPORT void HWRAPI(SetScreenPalette)(RGBA_t *palette);
  
-+// The GL context was lost and another is current: forget every GL name
-+// (ContextLost), then make the renderer's own objects and states again
++// Deletes a vertex buffer the hardware renderer holds (a model frame's, the
++// sky dome's) and sets its name to 0. A name of 0 is left alone.
++EXPORT void HWRAPI(DeleteVBO)(unsigned int *vbo);
++
++// The GL context was lost and another is current: delete and forget every GL
++// name (ContextLost), then make the renderer's own objects and states again
 +// (ContextRestored). For a platform layer whose context can be replaced
 +// under the renderer (an external driver's).
 +EXPORT void HWRAPI(ContextLost)(void);
@@ -16,31 +20,47 @@ index a5fdc00a4..f0f184efc 100644
  // ==========================================================================
  //                                      HWR DRIVER OBJECT, FOR CLIENT PROGRAM
  // ==========================================================================
-@@ -129,6 +136,8 @@ struct hwdriver_s
+@@ -129,6 +140,9 @@ struct hwdriver_s
  	UpdateLightTable    pfnUpdateLightTable;
  	ClearLightTables    pfnClearLightTables;
  	SetScreenPalette    pfnSetScreenPalette;
++	DeleteVBO           pfnDeleteVBO;
 +	ContextLost         pfnContextLost;
 +	ContextRestored     pfnContextRestored;
  };
  
  extern struct hwdriver_s hwdriver;
 diff --git a/src/hardware/hw_main.c b/src/hardware/hw_main.c
-index a36b3a696..75054ec4d 100644
+index a36b3a696..135fa6f3b 100644
 --- a/src/hardware/hw_main.c
 +++ b/src/hardware/hw_main.c
-@@ -5857,6 +5857,68 @@ void HWR_Switch(void)
+@@ -5037,7 +5037,9 @@ void HWR_ClearSkyDome(void)
+ 	sky->loops = NULL;
+ 	sky->data = NULL;
+ 
+-	sky->vbo = 0;
++	// deleted, not only forgotten: this runs at every level's start
++	if (sky->vbo)
++		HWD.pfnDeleteVBO(&sky->vbo);
+ 	sky->rows = sky->columns = 0;
+ 	sky->loopcount = 0;
+ 
+@@ -5857,6 +5859,72 @@ void HWR_Switch(void)
  	}
  }
  
 +// --------------------------------------------------------------------------
 +// The GL context was lost and another is current (a platform layer whose
-+// context can be replaced under the renderer): forget every GL name the
-+// hardware renderer holds, without deleting any, then make its objects again
-+// in the new context. Textures and light tables are made again as they are
-+// used; shaders, palettes and model buffers here.
++// context can be replaced under the renderer): delete and forget every GL name
++// the hardware renderer holds, then make its objects again in the new context.
++// The platform layer keeps the old names taken in the new context, as empty
++// objects, so that nothing new gets one while it is still held here; a name
++// forgotten without deleting it would stay taken for good. Every name goes
++// before the first new object is made: after that, an old name could be a new
++// object's. Textures and light tables are made again as they are used;
++// shaders, palettes and model buffers here.
 +// --------------------------------------------------------------------------
-+static void HWR_ForgetModelVBOs(model_t *model)
++static void HWR_DeleteModelVBOs(model_t *model)
 +{
 +	INT32 i, j;
 +	for (i = 0; i < model->numMeshes; i++)
@@ -49,9 +69,9 @@ index a36b3a696..75054ec4d 100644
 +		for (j = 0; j < mesh->numFrames; j++)
 +		{
 +			if (mesh->frames)
-+				mesh->frames[j].vboID = 0;
++				HWD.pfnDeleteVBO(&mesh->frames[j].vboID);
 +			else if (mesh->tinyframes)
-+				mesh->tinyframes[j].vboID = 0;
++				HWD.pfnDeleteVBO(&mesh->tinyframes[j].vboID);
 +		}
 +	}
 +}
@@ -66,14 +86,14 @@ index a36b3a696..75054ec4d 100644
 +	HWD.pfnContextLost();
 +	for (exc = extra_colormaps; exc; exc = exc->next)
 +		exc->gl_lighttable.id = 0;
-+	gl_sky.vbo = 0;
++	HWD.pfnDeleteVBO(&gl_sky.vbo);
 +	gl_sky.rebuild = true;
 +	for (i = 0; i < NUMSPRITES; i++)
 +		if (md2_models[i].model)
-+			HWR_ForgetModelVBOs(md2_models[i].model);
++			HWR_DeleteModelVBOs(md2_models[i].model);
 +	for (i = 0; i < md2_numplayermodels; i++)
 +		if (md2_playermodels[i].model)
-+			HWR_ForgetModelVBOs(md2_playermodels[i].model);
++			HWR_DeleteModelVBOs(md2_playermodels[i].model);
 +}
 +
 +void HWR_ContextRestored(void)
@@ -112,53 +132,61 @@ index 2277c32f3..9fda14255 100644
  
  void HWR_drawAMline(const fline_t *fl, INT32 color);
 diff --git a/src/hardware/r_opengl/r_opengl.c b/src/hardware/r_opengl/r_opengl.c
-index a03ae6cc6..8de326773 100644
+index a03ae6cc6..9ed32ceb8 100644
 --- a/src/hardware/r_opengl/r_opengl.c
 +++ b/src/hardware/r_opengl/r_opengl.c
-@@ -3306,4 +3306,64 @@ EXPORT void HWRAPI(SetScreenPalette)(RGBA_t *palette)
+@@ -3306,4 +3306,72 @@ EXPORT void HWRAPI(SetScreenPalette)(RGBA_t *palette)
  	}
  }
  
 +// -----------------+
-+// ContextLost      : The context is gone: every GL name held here names
-+//                  : nothing (or, in a context that lives on, something
-+//                  : else). Forget them all without deleting any: deleting
-+//                  : a stale name could delete an object made since.
++// DeleteVBO        : Deletes a vertex buffer the hardware renderer holds
++// -----------------+
++EXPORT void HWRAPI(DeleteVBO) (unsigned int *vbo)
++{
++	if (*vbo)
++		pglDeleteBuffers(1, vbo);
++	*vbo = 0;
++}
++
++// -----------------+
++// ContextLost      : The context is gone. In the new one every GL name held
++//                  : here is still taken, by an empty object that stands in
++//                  : for the old one: delete them all, so that the objects
++//                  : made next get the numbers back. This comes before
++//                  : anything is made (HWR_ContextLost).
 +// -----------------+
 +EXPORT void HWRAPI(ContextLost) (void)
 +{
++#ifdef GL_SHADERS
 +	INT32 i;
++#endif
 +
-+	while (TexCacheHead)
-+	{
-+		FTextureInfo *pTexInfo = TexCacheHead;
-+		if (pTexInfo->texture)
-+			pTexInfo->texture->downloaded = 0;
-+		TexCacheHead = pTexInfo->next;
-+		free(pTexInfo);
-+	}
-+	TexCacheTail = TexCacheHead = NULL;
-+	tex_downloaded = 0;
++	Flush();
++	if (NOTEXTURE_NUM)
++		pglDeleteTextures(1, &NOTEXTURE_NUM);
 +	NOTEXTURE_NUM = 0;
 +
-+	while (LightTablesHead)
-+	{
-+		LTListItem *item = LightTablesHead;
-+		LightTablesHead = item->next;
-+		free(item);
-+	}
-+	LightTablesTail = NULL;
-+	lt_downloaded = 0;
++	ClearLightTables();
++	FlushScreenTextures();
 +
-+	for (i = 0; i < NUMSCREENTEXTURES; i++)
-+		screenTextures[i] = 0;
++	if (screenPaletteTex)
++		pglDeleteTextures(1, &screenPaletteTex);
 +	screenPaletteTex = 0;
 +	memset(screenPalette, 0, sizeof(screenPalette)); // SetScreenPalette uploads the next one
++	if (paletteLookupTex)
++		pglDeleteTextures(1, &paletteLookupTex);
 +	paletteLookupTex = 0;
 +
 +#ifdef GL_SHADERS
 +	for (i = 0; i < HWR_MAXSHADERS; i++)
++	{
++		if (gl_shaders[i].program)
++			pglDeleteProgram(gl_shaders[i].program);
 +		gl_shaders[i].program = 0;
++	}
++	if (gl_fallback_shader.program)
++		pglDeleteProgram(gl_fallback_shader.program);
 +	gl_fallback_shader.program = 0;
 +	memset(&gl_shaderstate, 0, sizeof(gl_shaderstate));
 +#endif

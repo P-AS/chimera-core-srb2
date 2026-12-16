@@ -75,10 +75,12 @@ uint64_t glb_context_id(void) { return chimera_gl_context_id(); }
 /* in a context that replaced the one this file's objects were made in: the
  * framebuffer again, and the two client arrays the renderer turns on when it
  * clears the screen and then counts on in what it draws without clearing.
- * The old names are not deleted: they may name other objects by now */
+ * The old names are deleted first (glb_surface): in the new context they are
+ * empty objects Chimera made to keep the numbers taken. Nothing but this file
+ * makes framebuffers and renderbuffers, so they cannot be another object's */
 void glb_restore(int w, int h)
 {
-	make_framebuffer(w, h);
+	glb_surface(w, h);
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 }

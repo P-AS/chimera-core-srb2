@@ -84,7 +84,8 @@ the guest build), following Chimera's `docs/porting-a-core.md` and `docs/game-co
   `G_GhostPositions`) read what `g_demo.c` keeps static. See "Ghosts".
 - `0008-gl-context-lost.patch`: `ContextLost`/`ContextRestored` in the GL driver and `HWR_ContextLost`/
   `HWR_ContextRestored` in the hardware renderer: a platform layer whose context can be replaced under the
-  renderer (the GPU bridge's) has it forget every GL name without deleting any, then make its objects again.
+  renderer (the GPU bridge's) has it delete every GL name it holds, then make its objects again. The sky dome's buffer
+  is also deleted at a level's start, where upstream only forgets its name.
 - `0007-gl-no-logfile.patch`: `GL_NO_LOGFILE`, for a platform layer with a console and no place for
   `ogllog.txt`: the OpenGL renderer's messages go to the console (as SDL's build has them), and no log file is
   written into the machine's files.
@@ -292,12 +293,16 @@ offers the bridge before `Init`) and `StateLoaded`.
 longer means - after a load in the same session (the engine mints a new context id on every load) and in a
 new session (a project closed and opened again: the bridge's context outlives sessions). So at the top of
 every step, a moved context id or a `StateLoaded` since makes the renderer forget and rebuild
-(`chimera_gl_step`): the renderer forgets its names without deleting any, since by now they may name other
-objects (patch 0008's `HWR_ContextLost`: the texture cache, light tables, screen and palette textures, shader
-programs, the sky's and models' buffers), the core makes its framebuffer again and turns the renderer's two
+(`chimera_gl_step`): the renderer deletes every name it holds (patch 0008's `HWR_ContextLost`: the texture
+cache, light tables, screen and palette textures, shader programs, the sky's and models' buffers), the core
+deletes its framebuffer's and makes it again and turns the renderer's two
 client arrays back on, and then the renderer's objects are made again (`HWR_ContextRestored`: its states, the
 fallback shader, its shaders, palettes and model buffers; textures and light tables as they are next used). The
-old objects go with the old context: Chimera makes a fresh one on a load and ends it with its last session.
+names are deleted before anything is made, because Chimera keeps every name a loaded state holds taken in the
+new context, by an empty object: a name only forgotten stays taken, the new object gets a higher one, and the
+names rise with every load (Chimera's rule for OpenGL cores, 2026-12-15). The context's id and the "a state was
+loaded" flag are the host's, and stay out of savestates (`ECL_INVISIBLE`), so two loads of one state save the
+same bytes. The old objects go with the old context: Chimera makes a fresh one on a load and ends it with its last session.
 
 `tests/engine-gpu-states.py`, through Chimera's engine on the GPU: a straight run, a rewind (state saved at
 150, loaded at 250), and the state loaded into a second session; steps 151-300 of both must be the straight

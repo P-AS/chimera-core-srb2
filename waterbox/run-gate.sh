@@ -143,7 +143,13 @@
 #                straight run, with at most 16 pixels different (SRB2's
 #                renderer orders polygons by the driver's texture numbers: see
 #                tests/engine-gpu-states.py, whose teeth - the core built
-#                without the rebuild - were watched failing; and Chimera's turbo
+#                without the rebuild - were watched failing;
+#                over 20 loads the renderer's OpenGL object numbers do not
+#                rise, and two loads of one state save the same bytes. Their
+#                teeth - the core as it was before 2026-12-16, which deleted no
+#                number and kept the context's id in its states - were watched
+#                failing: the highest texture number was 987 after 5 loads
+#                and 3104 after 20, and 8 bytes differed; and Chimera's turbo
 #                states check (chimera-run --check-turbo-states): Greenflower's
 #                run played to tics 300, 600 and 900 drawing every frame and
 #                drawing none, as Chimera's Turbo seek runs frames, stores
@@ -780,6 +786,19 @@ if [ -n "$bundle" ]; then
 		# ran the time leg). Its verdict is the PASS lines read below, so a
 		# failure is reported there like any other.
 		states="$(LD_LIBRARY_PATH="$bundle/dll" python3 "$tests/engine-gpu-states.py" "$bundle/dll/libchimera.so" "$pkg" "$data" 2>/dev/null || true)"
+		# the turbo states check again, on this renderer: nothing of the host's
+		# GL is in a state (its teeth - the context's id kept in ordinary
+		# memory - were watched failing: 8 bytes, g_context)
+		# shellcheck disable=SC2086
+		if "$bundle/dll/chimera-run" --new-project "$tp/gl.chimeraProject" "$pkg" --movie "$tp/gfz1.txt" \
+			--settings '{"warp": "1", "resolution": "320x200", "renderer": "opengl-hw"}' $tfw > "$tp/gl-new.out" 2>&1 \
+			&& ( cd "$tp" && "$bundle/dll/chimera-run" --project "$tp/gl.chimeraProject" "$pkg" $tfw \
+				--gpu --check-turbo-states 100,300 ) > "$tp/gl-turbo.out" 2>&1 \
+			&& grep -aq "OpenGL on the GPU outside the sandbox" "$tp/gl-turbo.out"; then
+			pass "engine: opengl-hw: states stored at tics 100 and 300 are the same bytes drawn or not ($(grep -a '^turbo-states: ' "$tp/gl-turbo.out" | sed 's/^turbo-states: //'))"
+		else
+			bad "engine: opengl-hw: turbo states: $(grep -a '^turbo-states   ' "$tp/gl-turbo.out" | sort -u | head -3 | tr '\n' ' ') (build/gate/turbo/gl-turbo.out)"
+		fi
 		# Greenflower Zone Act 1 as the OpenGL renderer draws it
 		gpushot() {
 			rm -f "$root/build/gate/$2.ppm"
@@ -796,6 +815,11 @@ if [ -n "$bundle" ]; then
 			bad "engine teeth: opengl-hw's Act 2 passes as Act 1 - the check cannot fail"
 		else
 			pass "engine teeth: opengl-hw's Act 2 is not Act 1 ($r)"
+		fi
+		if echo "$states" | grep -q "^PASS names" && echo "$states" | grep -q "^PASS same"; then
+			pass "engine: opengl-hw: the OpenGL renderer's object numbers do not rise over 20 loads, and two loads of one state save the same ($(echo "$states" | grep '^PASS names' | sed 's/^PASS names: //'))"
+		else
+			bad "engine: opengl-hw: object numbers over 20 loads, or two loads of one state: $(echo "$states" | grep -E '^(PASS|FAIL) (names|same)' | tr '\n' ' ')"
 		fi
 		if echo "$states" | grep -q "^PASS rewind" && echo "$states" | grep -q "^PASS reopen"; then
 			pass "engine: opengl-hw on the GPU ($driver): a rewind and a reopen make the renderer again and draw the straight run ($(echo "$states" | grep '^straight' | sed 's/^straight: //'))"
