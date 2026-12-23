@@ -142,15 +142,18 @@ the number row's weapon slots: Weapon Next and Weapon Prev reach every weapon.
 
 ### Analog
 
-The axes set exact values. Forward Move and Side Move (-50 to 50) count only while their buttons are not held. The
-movement is held to what the game's own keyboard and joystick can make: when the character moves forward or back and
-strafes in the same tic, the game keeps the pair inside a circle of radius 50, so 50 forward and 50 to the side become
-35 and 35, as a player pressing both keys would get. A pair a joystick can make is left exactly as it is; any other is
-given what the game would make of it. In 2D levels and while sliding, where SRB2 gives full input on both axes, nothing
-is limited but the 50. Turn and Aim range from -32768 to 32767; Aim at 0 leaves the game's own look.
+The axes set exact values, and the game treats them as its own devices: Forward Move and Side Move as a stick, Turn and
+Aim as a mouse. So its own rules hold for them, and they cannot do what no player could:
 
-While the player slides in a water current (the water slides of Deep Sea Zone, for example) Turn does not turn the camera.
-It moves him sideways instead, exactly as SRB2 makes the mouse do there: 80 on Turn is 20 on Side Move, up to 50.
+- **Forward Move and Side Move** (-50 to 50) count only while their buttons are not held. When the character moves forward
+  or back and strafes in the same tic, the game keeps the pair inside a circle of radius 50: 50 forward and 50 to the side
+  become 35 and 35, as a player pressing both keys would get. Pairs close to the edge of the circle can lose 1. In 2D
+  levels and while sliding, where SRB2 gives full input on both axes, nothing is limited but the 50.
+- **Turn** (-32768 to 32767, 65536 is a full turn) turns the camera. While the player slides in a water current (the water
+  slides of Deep Sea Zone, for example) it moves him sideways instead, as SRB2 makes the mouse do there: 80 on Turn is 20
+  on Side Move, up to 50.
+- **Aim** (-32768 to 32767) is the pitch to look at, as with the mouse while Toggle Mouselook is held. Center View levels
+  it. At 0 the game's own look is left alone.
 
 | Input | TAStudio header |
 |---|---|

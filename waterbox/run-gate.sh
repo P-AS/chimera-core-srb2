@@ -33,24 +33,27 @@
 #                through the intro, the title, the menus, into a new game) and gfz1-run.txt (Forward, Jump, the Turn axis in
 #                Greenflower); each the same native, sandboxed, rerecorded and
 #                in a new host. Its teeth - the run without the input is not
-#   movement limits  the Forward Move and Side Move axes are held to what the
-#                game's own keys and joystick can make (patches/0011): in
+#   movement limits  the Forward Move and Side Move axes go to the game as one
+#                more stick, so its own limits hold them (patches/0004): in
 #                Greenflower, Forward Move 50 with Side Move 50, and Forward
 #                Move 50 with the Strafe Right key, play as the Forward and
 #                Strafe Right keys (the game keeps a diagonal inside its circle
 #                of radius 50: 35 and 35), and -50 with -50 as Backward and
-#                Strafe Left, native and sandboxed. Its teeth - 30 with 30, and
-#                -50 with 1 (a pair the game's limit does not leave as it is if
-#                applied twice), which a joystick can make, are left as they
-#                are: neither is the keys' run, and -50 with 1 is not -50 with 0
-#                (without the patch the 50 and 50 run is not the keys' run)
+#                Strafe Left, native and sandboxed. Its teeth - 30 with 30 and
+#                -50 with 2, which are inside what a stick can do, are neither
+#                the keys' run nor -50 with 0 (without the patch the 50 and 50
+#                run is not the keys' run)
 #   turn in a slide  while the player slides in a water current, the Turn axis
 #                does what the mouse does there: it moves him sideways and does
-#                not turn the camera (patches/0013). In Greenflower with
+#                not turn the camera (patches/0004). In Greenflower with
 #                tests/sliding.lua marking him as sliding, Turn 80 plays as Side
 #                Move 20 and Turn 600 as Strafe Right, native and sandboxed. Its
 #                teeth - without sliding.lua Turn 600 is not Strafe Right (and
 #                without the patch neither pair is the same run)
+#   look         the Aim axis looks up and down as the mouse does (patches/0004),
+#                so Center View, which levels the view after the mouse, wins: Aim
+#                2000 with Center View plays as Center View alone, native and
+#                sandboxed. Its teeth - Aim 2000 alone is not the run without it
 #   properties   the Game State domain, read by its property table as Chimera
 #                reads it (RAM Watch, Lua's game.get): on Greenflower's movie
 #                the player's position, momentum, angle and speed are what the
@@ -332,7 +335,7 @@ limin mixed 'Forward Move=50; Strafe Right'
 limin back-keys 'Backward; Strafe Left'
 limin back-axes 'Forward Move=-50; Side Move=-50'
 limin legal 'Forward Move=30; Side Move=30'
-limin edge 'Forward Move=-50; Side Move=1'
+limin edge 'Forward Move=-50; Side Move=2'
 limin edge-limited 'Forward Move=-50'
 lim() { nat gfz1 -n 200 -p 25 --input "$d/$1.txt"; }
 limbox() { box gfz1 -n 200 -p 25 --input "$d/$1.txt"; }
@@ -345,10 +348,10 @@ for c in "axes keys" "mixed keys" "back-axes back-keys"; do
 		bad "movement limits: $1 is not $2's run (or native and sandbox differ): the axes go past what the keys can make"
 	fi
 done
-[ "$(lim legal)" != "$(lim keys)" ] && pass "movement limits teeth: 30 and 30 is left as it is, not the keys' run" \
+[ "$(lim legal)" != "$(lim keys)" ] && pass "movement limits teeth: 30 and 30 is not the keys' run" \
 	|| bad "movement limits teeth: 30 and 30 played as the keys - the leg cannot tell runs apart"
-[ "$(lim edge)" != "$(lim edge-limited)" ] && pass "movement limits teeth: -50 and 1 is left as it is, not -50 and 0" \
-	|| bad "movement limits teeth: -50 and 1 was changed to -50 and 0 - a pair a joystick can make was limited"
+[ "$(lim edge)" != "$(lim edge-limited)" ] && pass "movement limits teeth: -50 and 2 is not -50 and 0" \
+	|| bad "movement limits teeth: -50 and 2 played as -50 and 0 - a pair a joystick can make was limited"
 
 # ---- turn in a slide: the axis moves him sideways there, as the mouse does
 d="$root/build/gate/turn-in-slide"
@@ -372,6 +375,24 @@ done
 [ "$(sli gfz1 turn-600)" != "$(sli gfz1 strafe-right)" ] \
 	&& pass "turn in a slide teeth: on land Turn is not Strafe Right" \
 	|| bad "turn in a slide teeth: Turn played as Strafe Right on land - the leg cannot fail"
+
+# ---- look: the Aim axis is the mouse's look, and Center View levels it
+d="$root/build/gate/look"
+mkdir -p "$d"
+lookin() { printf '80-200: %s\n' "$2" > "$d/$1.txt"; }
+lookin aim 'Forward; Aim=2000'
+lookin aim-center 'Forward; Aim=2000; Center View'
+lookin center 'Forward; Center View'
+lookin none 'Forward'
+lk() { nat gfz1 -n 200 -p 25 --input "$d/$1.txt"; }
+a="$(lk aim-center)"; k="$(lk center)"; ab="$(box gfz1 -n 200 -p 25 --input "$d/aim-center.txt")"
+if [ -n "$a" ] && [ "$a" = "$k" ] && [ "$a" = "$ab" ]; then
+	pass "look: Aim with Center View plays as Center View, native == sandbox ($(echo "$a" | tail -1))"
+else
+	bad "look: Aim with Center View is not Center View's run (or native and sandbox differ): the game levels the mouse's look"
+fi
+[ "$(lk aim)" != "$(lk none)" ] && pass "look teeth: Aim alone changes the run" \
+	|| bad "look teeth: Aim alone changed nothing - the leg cannot fail"
 
 # ---- world: the Objects and Level memory areas, read by the property table.
 # They hold the player where Game State has it, and Greenflower Zone Act 1's

@@ -19,28 +19,29 @@
  * The bindings are forced to that scheme at start (srb2_input_bind), so no
  * configuration can change what a button means.
  *
- * The axes are added into the tic command through upstream's seam for an
- * external driver (I_BaseTiccmd, which G_BuildTiccmd starts from):
+ * The axes go to the game through upstream's seam for an external driver
+ * (I_BaseTiccmd, the command G_BuildTiccmd starts from). The game would add
+ * them to its finished command, past its own rules, so patches/0004 takes them
+ * out of it and hands them in where the game reads its devices: Forward Move
+ * and Side Move as one more stick, Turn and Aim as one more mouse. Whatever the
+ * game does with those then holds for the axes too.
  *   Forward Move, Side Move  -50..50 (MAXPLMOVE), as a key's full press is
- *                            50. The game adds its keys' amount without
- *                            clamping the sum, so an axis counts only while its
- *                            keys are not held (Forward/Backward, Strafe
- *                            Left/Right): the command stays in the game's range.
- *                            The game then holds the sum to what its own
- *                            controls can make (patches/0011): moving and
- *                            strafing at once, the pair stays inside the
- *                            game's circle of radius 50 (50 and 50 become 35
- *                            and 35).
+ *                            50. An axis counts only while its keys are not
+ *                            held (Forward/Backward, Strafe Left/Right).
+ *                            Moving and strafing at once, the game keeps the
+ *                            pair inside its circle of radius 50 (50 and 50
+ *                            become 35 and 35)
  *   Turn                     an angle delta, -32768..32767 (1/65536 turn),
  *                            added to what the turn keys give; positive
  *                            turns right (the command's angleturn negated).
- *                            While the player slides in a water current it
- *                            moves him sideways instead, as the game makes the
- *                            mouse do there (patches/0013)
+ *                            While the player slides in a water current the
+ *                            game's mouse moves him sideways instead, and so
+ *                            does this
  *   Aim                      the look pitch, as the command's aiming (angle >>
  *                            16) negated: positive looks down, as a stick's
- *                            Y; clipped as the game clips it; 0 leaves the
- *                            game's own look (patches/0004)
+ *                            Y; clipped as the game clips it. It looks as the
+ *                            mouse does with Toggle Mouselook held; 0 leaves
+ *                            the game's own look
  */
 #include <string.h>
 

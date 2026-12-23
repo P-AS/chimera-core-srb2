@@ -1,0 +1,83 @@
+diff --git a/src/g_game.c b/src/g_game.c
+--- a/src/g_game.c
++++ b/src/g_game.c
+@@ -1119,6 +1119,7 @@
+ 	INT32 chasecam, chasefreelook, alwaysfreelook, usejoystick, invertmouse, turnmultiplier, mousemove;
+ 	controlstyle_e controlstyle = G_ControlStyle(ssplayer);
+ 	INT32 mdx, mdy, mldy;
++	INT32 driverforward, driverside, driverturn, driverlook; // an external driver's controls
+ 
+ 	static INT32 turnheld[2]; // for accelerative turning
+ 	static boolean keyboard_look[2]; // true if lookup/down using keyboard
+@@ -1161,8 +1162,20 @@
+ 		G_CopyTiccmd(cmd, I_BaseTiccmd2(), 1); // empty, or external driver
+ 	}
+ 
++	// An external driver (I_BaseTiccmd) gives a movement, a turn and a pitch to
++	// look at. They are not left in the command, where they would come after the
++	// game's own rules: they go in below where the devices are read, as one more
++	// stick and one more mouse, and the game does with them what it does with
++	// those.
++	driverforward = cmd->forwardmove;
++	driverside = cmd->sidemove;
++	driverturn = -cmd->angleturn; // positive is right, as the mouse's
++	driverlook = (INT32)((UINT32)cmd->aiming << 16); // 0: it does not look
++	cmd->forwardmove = cmd->sidemove = 0;
++	cmd->angleturn = cmd->aiming = 0;
++
+ 	if (menuactive || CON_Ready() || chat_on)
+-		mdx = mdy = mldy = 0;
++		mdx = mdy = mldy = driverturn = 0;
+ 
+ 	strafeisturn = controlstyle == CS_SIMPLE && ticcmd_centerviewdown[forplayer] &&
+ 		((cv_cam_lockedinput[forplayer].value && !ticcmd_ztargetfocus[forplayer]) || (player->pflags & PF_STARTDASH)) &&
+@@ -1196,6 +1209,8 @@
+ 
+ 	mouseaiming = (PLAYERINPUTDOWN(ssplayer, GC_MOUSEAIMING)) ^
+ 		((chasecam && !player->spectator) ? chasefreelook : alwaysfreelook);
++	if (driverlook) // the driver looks with its mouse, as with this control held
++		mouseaiming = true;
+ 	analogjoystickmove = usejoystick && !Joystick.bGamepadStyle;
+ 	gamepadjoystickmove = usejoystick && Joystick.bGamepadStyle;
+ 
+@@ -1514,6 +1529,10 @@
+ 
+ 			// looking up/down
+ 			*myaiming += (mldy<<19)*player_invert*screen_invert;
++
++			// the driver's mouse moves as far as its pitch
++			if (driverlook && !(menuactive || CON_Ready() || chat_on))
++				*myaiming = driverlook;
+ 		}
+ 
+ 		if (analogjoystickmove && joyaiming[forplayer] && lookjoystickvector.yaxis != 0 && configlookaxis != 0)
+@@ -1549,20 +1568,25 @@
+ 	if (!mouseaiming && mousemove)
+ 		forward += mdy;
+ 
++	// the driver's stick, before the game's own limits below
++	forward += driverforward;
++	side += driverside;
++
++	// the driver's mouse turns by 8 for a step of the real one's
+ 	if ((!demoplayback && (player->pflags & PF_SLIDING))) // Analog for mouse
+-		side += mdx*2;
++		side += mdx*2 + driverturn/4;
+ 	else if (controlstyle == CS_LMAOGALOG)
+ 	{
+-		if (mdx)
++		if (mdx || driverturn)
+ 		{
+-			if (mdx > 0)
++			if (mdx*8 + driverturn > 0)
+ 				cmd->buttons |= BT_CAMRIGHT;
+ 			else
+ 				cmd->buttons |= BT_CAMLEFT;
+ 		}
+ 	}
+ 	else
+-		cmd->angleturn = (INT16)(cmd->angleturn - (mdx*8));
++		cmd->angleturn = (INT16)(cmd->angleturn - (mdx*8) - driverturn);
+ 
+ 	if (forward > MAXPLMOVE)
+ 		forward = MAXPLMOVE;
