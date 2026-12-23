@@ -149,6 +149,9 @@ strafes in the same tic, the game keeps the pair inside a circle of radius 50, s
 given what the game would make of it. In 2D levels and while sliding, where SRB2 gives full input on both axes, nothing
 is limited but the 50. Turn and Aim range from -32768 to 32767; Aim at 0 leaves the game's own look.
 
+While the player slides in a water current (the water slides of Deep Sea Zone, for example) Turn does not turn the camera.
+It moves him sideways instead, exactly as SRB2 makes the mouse do there: 80 on Turn is 20 on Side Move, up to 50.
+
 | Input | TAStudio header |
 |---|---|
 | Forward Move | Fwd |

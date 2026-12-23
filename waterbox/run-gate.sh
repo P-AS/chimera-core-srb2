@@ -44,6 +44,13 @@
 #                applied twice), which a joystick can make, are left as they
 #                are: neither is the keys' run, and -50 with 1 is not -50 with 0
 #                (without the patch the 50 and 50 run is not the keys' run)
+#   turn in a slide  while the player slides in a water current, the Turn axis
+#                does what the mouse does there: it moves him sideways and does
+#                not turn the camera (patches/0013). In Greenflower with
+#                tests/sliding.lua marking him as sliding, Turn 80 plays as Side
+#                Move 20 and Turn 600 as Strafe Right, native and sandboxed. Its
+#                teeth - without sliding.lua Turn 600 is not Strafe Right (and
+#                without the patch neither pair is the same run)
 #   properties   the Game State domain, read by its property table as Chimera
 #                reads it (RAM Watch, Lua's game.get): on Greenflower's movie
 #                the player's position, momentum, angle and speed are what the
@@ -208,6 +215,9 @@ content midi '{"musicPref": "MIDI"}'
 content props '{"warp": "1"}'
 cp "$here/tests/timers.lua" "$root/build/gate/props/timers.lua"
 printf 'addfile timers.lua\n' > "$root/build/gate/props/autoexec.cfg"
+content sliding '{"warp": "1"}'
+cp "$here/tests/sliding.lua" "$root/build/gate/sliding/sliding.lua"
+printf 'addfile sliding.lua\n' > "$root/build/gate/sliding/autoexec.cfg"
 content boss '{"warp": "1"}'
 cp "$here/tests/boss.lua" "$root/build/gate/boss/boss.lua"
 printf 'addfile boss.lua\n' > "$root/build/gate/boss/autoexec.cfg"
@@ -339,6 +349,29 @@ done
 	|| bad "movement limits teeth: 30 and 30 played as the keys - the leg cannot tell runs apart"
 [ "$(lim edge)" != "$(lim edge-limited)" ] && pass "movement limits teeth: -50 and 1 is left as it is, not -50 and 0" \
 	|| bad "movement limits teeth: -50 and 1 was changed to -50 and 0 - a pair a joystick can make was limited"
+
+# ---- turn in a slide: the axis moves him sideways there, as the mouse does
+d="$root/build/gate/turn-in-slide"
+mkdir -p "$d"
+# from step 120: by then the level has run for 40 tics and sliding.lua marks him
+slin() { printf '120-200: %s\n' "$2" > "$d/$1.txt"; }
+slin turn-80 'Turn=80'
+slin side-20 'Side Move=20'
+slin turn-600 'Turn=600'
+slin strafe-right 'Strafe Right'
+sli() { nat "$1" -n 200 -p 25 --input "$d/$2.txt"; }
+for c in "turn-80 side-20" "turn-600 strafe-right"; do
+	set -- $c
+	a="$(sli sliding "$1")"; k="$(sli sliding "$2")"; ab="$(box sliding -n 200 -p 25 --input "$d/$1.txt")"
+	if [ -n "$a" ] && [ "$a" = "$k" ] && [ "$a" = "$ab" ]; then
+		pass "turn in a slide: $1 plays as $2, native == sandbox ($(echo "$a" | tail -1))"
+	else
+		bad "turn in a slide: $1 is not $2's run (or native and sandbox differ): the game's mouse moves him sideways there"
+	fi
+done
+[ "$(sli gfz1 turn-600)" != "$(sli gfz1 strafe-right)" ] \
+	&& pass "turn in a slide teeth: on land Turn is not Strafe Right" \
+	|| bad "turn in a slide teeth: Turn played as Strafe Right on land - the leg cannot fail"
 
 # ---- world: the Objects and Level memory areas, read by the property table.
 # They hold the player where Game State has it, and Greenflower Zone Act 1's

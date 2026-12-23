@@ -33,7 +33,10 @@
  *                            and 35).
  *   Turn                     an angle delta, -32768..32767 (1/65536 turn),
  *                            added to what the turn keys give; positive
- *                            turns right (the command's angleturn negated)
+ *                            turns right (the command's angleturn negated).
+ *                            While the player slides in a water current it
+ *                            moves him sideways instead, as the game makes the
+ *                            mouse do there (patches/0013)
  *   Aim                      the look pitch, as the command's aiming (angle >>
  *                            16) negated: positive looks down, as a stick's
  *                            Y; clipped as the game clips it; 0 leaves the
